@@ -44,7 +44,7 @@ function undo(dir){
   if(!s)return
   results=calculate(image,s)
   project.cursor+=dir;state=s
-  setMode(s.cal?'fit':'scale');save()
+  setMode(s.cal?(selected()?.kind??'fit'):'scale');save()
 }
 async function load(p){
   check(typeof p.src==='string'&&(p.src==='data/silica.jpg'||/^data:image\/(jpeg|png);base64,[A-Za-z0-9+/]+=*$/.test(p.src)))
@@ -59,10 +59,21 @@ async function load(p){
   const rgba=g.getImageData(0,0,w,h).data,data=new Uint8Array(w*h)
   for(let i=0;i<data.length;i++)data[i]=Math.round(.299*rgba[4*i]+.587*rgba[4*i+1]+.114*rgba[4*i+2])
   const next={w,h,img:c,data}
+  // A project made here can introduce at most one new chord per revision.
+  // Check every historical fit now so undo cannot land on an unusable shape.
+  const checked=new Set()
+  for(const snapshot of p.history)for(const row of snapshot.rows){
+    if(row.kind!=='fit')continue
+    const key=row.points.join(',')
+    if(checked.has(key))continue
+    checked.add(key)
+    check(checked.size<=200)
+    measure(next,row,snapshot.cal)
+  }
   const current=p.history[p.cursor]
   const measured=calculate(next,current)
   image=next;project=p;state=current;results=measured
-  resize();setMode(state.cal?'fit':'scale')
+  resize();setMode(state.cal?(selected()?.kind??'fit'):'scale')
 }
 function fileData(file){
   return new Promise((resolve,reject)=>{
@@ -83,7 +94,7 @@ $('file').onchange=async e=>{
       if(f.size>8000000)throw Error('Image exceeds 8 MB.')
       p={format:'strata-1',name:f.name,src:await fileData(f),cursor:0,history:[{rows:[],selected:null,cal:null}]}
     }
-    if(state.rows.length&&!confirm('Replace the local project? Export JSON first to keep it.'))return
+    if((state.rows.length||state.cal)&&!confirm('Replace the local project? Export JSON first to keep it.'))return
     await load(p);save()
   }catch(err){toast(err instanceof SyntaxError?'Invalid project JSON.':err.message)}
 }
@@ -130,7 +141,7 @@ const hints={scale:'Drag from one end of the scale bar to the other.',
   span:'Drag between two points. Adjust handles to correct the span.',
   pan:'Drag to pan. Scroll to zoom around the pointer.'}
 function setMode(next){
-  if(!state.cal&&['fit','span'].includes(next))return
+  if(!state||(!state.cal&&['fit','span'].includes(next)))return
   mode=next;drag=null;visible=true;render()
 }
 document.querySelectorAll('[data-mode]').forEach(b=>b.onclick=()=>setMode(b.dataset.mode))
@@ -245,7 +256,7 @@ function line(points,color,dash=false,handles=false,label=''){
   if(handles)for(const [x,y] of [[a,b],[A,B]]){
     ctx.beginPath();ctx.arc(x,y,5,0,Math.PI*2);ctx.fillStyle='#0f2223';ctx.fill();ctx.stroke()
   }
-  if(label)tag((a+A)/2,(b+B)/2-18,label,color)
+  if(label&&Math.max(a,A)>0&&Math.min(a,A)<W&&Math.max(b,B)>0&&Math.min(b,B)<H)tag((a+A)/2,(b+B)/2-18,label,color)
   ctx.restore()
 }
 function tag(x,y,s,color){
@@ -296,6 +307,9 @@ view.onpointerdown=e=>{
     drag={id:e.pointerId,pan:true,x:e.offsetX-ox,y:e.offsetY-oy};return
   }
   const p=point(e),r=selected()
+  if(e.offsetX<ox||e.offsetY<oy||e.offsetX>ox+z*image.w||e.offsetY>oy+z*image.h){
+    toast('Start inside the image.');return
+  }
   const old=mode==='scale'?state.cal:r?.kind===mode?r:null
   if(visible&&old){
     const [x,y,X,Y]=screen(old.points)
