@@ -1,0 +1,82 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Strata · Particle metrology</title>
+  <link rel="icon" href="data:,"><link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <div class="brand"><svg width="34" height="34" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2"><circle cx="16" cy="16" r="12"/><circle cx="16" cy="16" r="7"/><path d="M16 0v9m0 14v9M0 16h9m14 0h9"/></svg>Strata</div>
+  <span id="saved" role="status">Local workspace</span>
+  <div class="spacer"></div><button id="about">Guide</button>
+  <button id="open">Open file</button><input hidden id="file" type="file" accept="image/jpeg,image/png,.json">
+  <button class="accent" id="export">Export ↓</button>
+</header>
+<main>
+  <section id="workspace">
+    <div id="bar">
+      <button data-mode="scale" title="Set scale (K)"><i>⊢</i> Calibrate</button>
+      <button data-mode="fit" title="Fit a circle (C)"><i>◯</i> Fit circle</button>
+      <button data-mode="span" title="Measure two endpoints (L)"><i>⟋</i> Span</button>
+      <button data-mode="pan" title="Pan image (P)"><i>✥</i> Pan</button>
+      <div class="spacer"></div>
+      <button id="undo" aria-label="Undo" title="Undo (Ctrl Z)">↶</button>
+      <button id="redo" aria-label="Redo" title="Redo (Ctrl Shift Z)">↷</button>
+    </div>
+    <div id="stage">
+      <canvas id="view" aria-label="Micrograph. Drag across a particle or scale bar. Use the results list to select a measurement."></canvas>
+      <div id="zoom"><button aria-label="Zoom out" id="out">−</button><output id="ratio"></output><button aria-label="Zoom in" id="in">+</button><button id="fitView">Fit</button></div>
+      <div id="toast" hidden role="alert"></div>
+    </div>
+    <div id="hint"></div>
+  </section>
+  <aside>
+    <div class="section">
+      <div class="eyebrow">SPECIMEN</div>
+      <h1 id="name"></h1><div id="source"></div>
+      <button id="reference"><span>Scale</span> <strong id="scale"></strong> <span>›</span></button>
+    </div>
+    <div class="section" id="inspector"></div>
+    <div class="section">
+      <div class="row"><h2>Measurements <small id="count"></small></h2><button id="overlay" class="text">Hide marks</button></div>
+      <div id="records"></div>
+    </div>
+  </aside>
+</main>
+<dialog id="calibration">
+  <form id="form">
+    <h2>Calibrate image</h2><p id="span"></p>
+    <div class="fields">
+      <label>Known length<input id="length" required type="number" min="0.000000001" max="1000000000" step="any"></label>
+      <label>Unit<select id="unit"><option>nm</option><option>µm</option><option>mm</option></select></label>
+      <label>Length u (same unit)<input id="referenceU" type="number" required min="0" max="1000000000" step="any"></label>
+      <label>Endpoint u (px)<input id="pickU" type="number" required min="0" max="10000" step="any"></label>
+    </div>
+    <p>Use standard uncertainties. Zero excludes a contribution. Check your reference before applying the new scale to every measurement.</p>
+    <div class="row"><button type="button" id="redraw">Redraw bar</button><div class="spacer"></div><button type="button" data-close>Cancel</button><button class="primary">Apply scale</button></div>
+  </form>
+</dialog>
+<dialog id="guide">
+  <h2>Working in Strata</h2>
+  <p>For round particles in materials micrographs only. No medical use. Work locally with permitted non-sensitive images.</p>
+  <ol>
+    <li>Open a JPEG or PNG, or restore a Strata JSON project. Each replaces the local workspace. Export first to keep a copy.</li>
+    <li>Choose Calibrate and drag along a known scale. Use square pixels and an undistorted view. Set the reference and endpoint uncertainties.</li>
+    <li>Drag across a particle through its center. Fit circle finds a nearby boundary. Span measures the exact line. Choose a row to center it, then drag either handle to correct the seed. Use Undo or Redo to revisit changes.</li>
+    <li>Scroll to zoom. Choose Pan or hold Shift and drag. Press K, C, L or P to switch tools.</li>
+  </ol>
+  <p><b>Read the marks.</b> Mint dots show accepted edges. The dashed chord is your input. Compare it with the fitted circle. Review means sparse, weak or uneven edges. Reject clipped and overlapping shapes. Supported describes edge coverage only.</p>
+  <p><b>Read the ±.</b> Combined standard uncertainty uses independent scale and endpoint or simulated segmentation errors. Shared scale error affects all rows. The disk area assumes a circle. Error estimates come from synthetic disks of radius 12–40 px. They can miss bias and are unverified for real images.</p>
+  <p>The demo uses the 500 nm label, 1 px assumed endpoint u and zero instrument contribution because no certificate is supplied. Visual seeds are examples.</p>
+  <p>SEM courtesy of Dr. Victor Lin group, Iowa State University · <a href="https://commons.wikimedia.org/wiki/File:Mesoporous_silica_SEM.jpg" target="_blank" rel="noreferrer">Public domain source ↗</a></p>
+  <div class="row"><button id="example">Load example</button><div class="spacer"></div><button data-close class="primary">Done</button></div>
+</dialog>
+<dialog id="exports">
+  <h2>Export specimen</h2>
+  <p>Save the image with its correction history, or take the current results into a spreadsheet.</p>
+  <div class="row"><button data-close>Close</button><div class="spacer"></div><button id="json">Project JSON</button><button class="primary" id="csv">Results CSV</button></div>
+</dialog>
+<script type="module" src="app.mjs"></script>
+</body></html>
